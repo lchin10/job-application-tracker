@@ -24,6 +24,12 @@ create table if not exists public.jobs (
   pinned          boolean not null default false,  -- sticks the row to the top of the table
   extra_info      text,     -- comma-joined: Cover letter | Why us | Project/Technical | About me | Follow-up email | Other
 
+  -- interview process: [{ name, date, result: not_done | waiting | passed | failed }]
+  interview_steps jsonb not null default '[]'::jsonb
+    constraint jobs_interview_steps_array
+    check (jsonb_typeof(interview_steps) = 'array' and jsonb_array_length(interview_steps) <= 30),
+  on_hold_until   date,     -- process paused until this date
+
   -- big text (side panel)
   job_url         text,
   job_description text,

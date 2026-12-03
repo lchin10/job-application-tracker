@@ -13,6 +13,7 @@ import QABankModal from "./components/QABankModal";
 import BulkAddModal from "./components/BulkAddModal";
 import CalendarModal from "./components/CalendarModal";
 import ShortcutsModal from "./components/ShortcutsModal";
+import InterviewsPage from "./components/InterviewsPage";
 import { comboFromEvent, loadBindings, saveBindings, type Action, type Bindings } from "./lib/shortcuts";
 import FilterBar, {
   type Filters,
@@ -67,6 +68,10 @@ function Tracker({ session }: { session: Session }) {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [bindings, setBindings] = useState<Bindings>(loadBindings);
+  // Kept in the URL hash so a refresh stays on the same tab.
+  const [view, setView] = useState<"applications" | "interviews">(() =>
+    location.hash === "#interviews" ? "interviews" : "applications",
+  );
   const paneRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -115,6 +120,11 @@ function Tracker({ session }: { session: Session }) {
   }, [loadJobs]);
 
   const activeJob = jobs.find((j) => j.id === activeId) ?? null;
+
+  function switchView(v: typeof view) {
+    setView(v);
+    history.replaceState(null, "", v === "interviews" ? "#interviews" : location.pathname + location.search);
+  }
 
   function handleSort(key: SortKey) {
     if (key === sortKey) {
@@ -256,7 +266,25 @@ function Tracker({ session }: { session: Session }) {
       <header className="app-header">
         <div className="header-left">
           <h1>Job Application Tracker</h1>
-          {!loadingJobs && jobs.length > 0 && (
+          <div className="view-tabs" role="tablist">
+            <button
+              role="tab"
+              aria-selected={view === "applications"}
+              className={view === "applications" ? "view-tab is-active" : "view-tab"}
+              onClick={() => switchView("applications")}
+            >
+              Applications
+            </button>
+            <button
+              role="tab"
+              aria-selected={view === "interviews"}
+              className={view === "interviews" ? "view-tab is-active" : "view-tab"}
+              onClick={() => switchView("interviews")}
+            >
+              Interviews
+            </button>
+          </div>
+          {view === "applications" && !loadingJobs && jobs.length > 0 && (
             <span className="job-count">
               {filtersActive ? `${visibleJobs.length} / ${jobs.length}` : jobs.length}
             </span>
@@ -287,7 +315,7 @@ function Tracker({ session }: { session: Session }) {
         </div>
       </header>
 
-      {!loadingJobs && jobs.length > 0 && (
+      {view === "applications" && !loadingJobs && jobs.length > 0 && (
         <div className="stats-bar">
           <div className="stat-card">
             <span className="stat-num">{jobs.length}</span>
@@ -319,6 +347,13 @@ function Tracker({ session }: { session: Session }) {
 
           {loadingJobs ? (
             <p className="muted">Loading jobs…</p>
+          ) : view === "interviews" ? (
+            <InterviewsPage
+              jobs={jobs}
+              activeId={activeId}
+              onSelect={(j) => setActiveId(j.id)}
+              onSaved={handleSaved}
+            />
           ) : jobs.length === 0 ? (
             <div className="empty-state">
               <p className="muted">No applications yet.</p>

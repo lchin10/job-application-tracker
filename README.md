@@ -23,6 +23,15 @@ devices.
 - **Bulk add** — paste a table of applications (company, role, salary range, job link,
   location, company size), preview the parsed rows, and add them all at once.
   Applications you already track are skipped, and the table's row order is kept.
+- **Interviews page** — an Interviews tab next to Applications lists every
+  application marked interviewing, with interviews, or with a pending or submitted OA. Each card shows the steps you add
+  (name, date, and passed / waiting / failed / not done yet) on a line. It also shows
+  the current step: the next interview, awaiting a result, or on hold until a date.
+  Interviewing comes first, most recent first. Applications not yet interviewing
+  with a pending or submitted OA sit in a collapsed OA section, pending first.
+  Rejected or ghosted processes (ones with interviews first), and ended ones (offer,
+  dropped), sit in collapsed sections too. "Most recent" means the latest completed
+  step's date, or the date applied when there is none.
 - **Search** — filter the table by company, role, or notes.
 - **Applications calendar** — the 📅 button in the header opens a month view with
   the number of applications sent each day.
@@ -159,6 +168,7 @@ preview. Output lives in `scripts/out/` (gitignored).
 ```bash
 node scripts/qa.check.ts     # notes Q&A parser
 node scripts/bulk.check.ts   # bulk-add table parser
+node scripts/interviews.check.ts  # Interviews page grouping and step summary
 ```
 
 ### Deploy

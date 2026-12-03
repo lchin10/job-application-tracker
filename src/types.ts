@@ -1,5 +1,14 @@
 export type OaStatus = "none" | "pending" | "submitted" | "dropped";
 
+export type StepResult = "not_done" | "waiting" | "passed" | "failed";
+
+/** One interview or assessment in a job's process. */
+export interface InterviewStep {
+  name: string;
+  date: string | null; // ISO date (yyyy-mm-dd)
+  result: StepResult;
+}
+
 /** One row of public.jobs. Mirrors the Postgres schema. */
 export interface Job {
   id: string;
@@ -29,6 +38,10 @@ export interface Job {
 
   // application materials prepared (multi-select stored as comma-joined text)
   extra_info: string | null;
+
+  // interview process (Interviews page)
+  interview_steps: InterviewStep[];
+  on_hold_until: string | null; // ISO date; process paused until then
 
   // big text (side panel)
   job_url: string | null;
