@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { InterviewStep, Job, StepResult } from "../types";
 import { updateJob } from "../lib/jobs";
 import { formatDate, todayISO } from "../lib/format";
-import { currentStepIndex, groupProcesses, isOnHold, stepSummary, stepsOf } from "../lib/interviews";
+import { RESULTS, currentStepIndex, groupProcesses, isOnHold, stepSummary, stepsOf } from "../lib/interviews";
+import InterviewsTimeline from "./InterviewsTimeline";
 
 interface Props {
   jobs: Job[];
@@ -11,16 +12,11 @@ interface Props {
   onSaved: (updated: Job) => void;
 }
 
-const RESULTS: { value: StepResult; label: string }[] = [
-  { value: "not_done", label: "Not done yet" },
-  { value: "waiting", label: "Waiting" },
-  { value: "passed", label: "Passed" },
-  { value: "failed", label: "Failed" },
-];
-
 export default function InterviewsPage({ jobs, activeId, onSelect, onSaved }: Props) {
   const today = todayISO();
   const g = groupProcesses(jobs, today);
+  const [mode, setMode] = useState<"list" | "timeline">("list");
+  const [showEnded, setShowEnded] = useState(true);
   const card = (j: Job) => (
     <ProcessCard
       key={j.id}
@@ -40,8 +36,44 @@ export default function InterviewsPage({ jobs, activeId, onSelect, onSaved }: Pr
     );
   }
 
+  const toolbar = (
+    <div className="interviews-toolbar">
+      <div className="view-tabs" role="tablist">
+        {(["list", "timeline"] as const).map((m) => (
+          <button
+            key={m}
+            role="tab"
+            aria-selected={mode === m}
+            className={mode === m ? "view-tab is-active" : "view-tab"}
+            onClick={() => setMode(m)}
+          >
+            {m === "list" ? "List" : "Timeline"}
+          </button>
+        ))}
+      </div>
+      {mode === "timeline" && (
+        <label className="ended-toggle">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={showEnded}
+            onChange={(e) => setShowEnded(e.target.checked)}
+          />
+          Show ended processes
+        </label>
+      )}
+    </div>
+  );
+
+  if (mode === "timeline") {
+    return (
+      <InterviewsTimeline jobs={jobs} today={today} showEnded={showEnded} onSelect={onSelect} toolbar={toolbar} />
+    );
+  }
+
   return (
     <div className="process-list">
+      {toolbar}
       {g.active.map(card)}
       {g.onHold.length > 0 && <h3 className="process-heading">On hold</h3>}
       {g.onHold.map(card)}

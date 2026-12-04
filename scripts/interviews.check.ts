@@ -1,7 +1,16 @@
 // Self-check for the Interviews page grouping and step summary. Run: node scripts/interviews.check.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupProcesses, stepSummary } from "../src/lib/interviews.ts";
+import {
+  MAX_PX,
+  MIN_PX,
+  daysBetween,
+  groupProcesses,
+  rowsInWindow,
+  stepSummary,
+  timelineRows,
+  zoomAt,
+} from "../src/lib/interviews.ts";
 import type { InterviewStep, Job } from "../src/types.ts";
 
 const TODAY = "2026-12-03";
@@ -130,4 +139,73 @@ test("stepSummary", () => {
 test("stepSummary: malformed step does not throw", () => {
   const bad = [{ date: null }, null] as unknown as InterviewStep[];
   assert.equal(stepSummary(job({ interview_steps: bad }), TODAY), "Next: Untitled step (not scheduled)");
+});
+
+test("timelineRows: dated steps only, ended behind the toggle", () => {
+  const undated = job({ company: "u", interviews: 1, interview_steps: [step("Call", "passed")] });
+  const mixed = job({
+    company: "m",
+    status: "interviewing",
+    interview_steps: [
+      step("Onsite", "not_done", "2026-12-20"),
+      step("Call", "not_done"),
+      step("Screen", "passed", "2026-11-02"),
+      null as unknown as InterviewStep,
+      { name: "x", result: "passed" } as unknown as InterviewStep,
+    ],
+  });
+  const rejected = job({ company: "r", status: "rejected", interview_steps: [step("OA", "failed", "2026-10-01")] });
+  const ghosted = job({ company: "g", status: "ghosted", interview_steps: [step("OA", "waiting", "2026-09-01")] });
+  const offer = job({ company: "o", status: "offer", interview_steps: [step("Final", "passed", "2026-08-01")] });
+  const none = job({ company: "n" });
+  const all = [undated, mixed, rejected, ghosted, offer, none];
+
+  const off = timelineRows(all, TODAY, false);
+  assert.deepEqual(off.map((r) => r.job.company), ["m"]);
+  assert.deepEqual(off[0].steps.map((s) => s.name), ["Screen", "Onsite"]);
+  assert.equal(off[0].ended, false);
+
+  const on = timelineRows(all, TODAY, true);
+  assert.deepEqual(on.map((r) => r.job.company), ["o", "g", "r", "m"]);
+  assert.deepEqual(on.map((r) => r.ended), [true, true, true, false]);
+});
+
+test("rowsInWindow: keeps rows whose span overlaps the window", () => {
+  const rows = timelineRows(
+    [
+      job({ company: "in", interview_steps: [step("x", "passed", "2026-12-01")] }),
+      job({ company: "before", interview_steps: [step("x", "passed", "2026-11-01")] }),
+      job({ company: "after", interview_steps: [step("x", "not_done", "2027-01-20")] }),
+      job({
+        company: "span",
+        interview_steps: [step("a", "passed", "2026-10-01"), step("b", "not_done", "2027-02-01")],
+      }),
+      job({ company: "onFrom", interview_steps: [step("x", "passed", "2026-11-26")] }),
+      job({ company: "onTo", interview_steps: [step("x", "not_done", "2026-12-10")] }),
+    ],
+    TODAY,
+    false,
+  );
+  const kept = rowsInWindow(rows, "2026-11-26", "2026-12-10").map((r) => r.job.company);
+  assert.deepEqual(kept.sort(), ["in", "onFrom", "onTo", "span"]);
+  assert.deepEqual(rowsInWindow([], "2026-11-26", "2026-12-10"), []);
+});
+
+test("zoomAt: date under the cursor stays put, px is clamped", () => {
+  const v = { start: -7, px: 60 };
+  const dayAt = (view: { start: number; px: number }, x: number) => view.start + x / view.px;
+  for (const f of [1.5, 1 / 1.5, 10, 0.01]) {
+    const z = zoomAt(v, f, 300);
+    assert.ok(Math.abs(dayAt(z, 300) - dayAt(v, 300)) < 1e-9);
+  }
+  assert.equal(zoomAt(v, 1000, 0).px, MAX_PX);
+  assert.equal(zoomAt(v, 0.0001, 0).px, MIN_PX);
+  assert.deepEqual(zoomAt({ start: 2, px: MAX_PX }, 2, 400), { start: 2, px: MAX_PX });
+});
+
+test("daysBetween", () => {
+  assert.equal(daysBetween("2026-03-07", "2026-03-09"), 2); // across US DST start
+  assert.equal(daysBetween("2028-02-28", "2028-03-01"), 2); // leap year
+  assert.equal(daysBetween("2026-12-04", "2026-12-04"), 0);
+  assert.equal(daysBetween("2026-12-31", "2026-01-01"), -364);
 });
